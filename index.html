@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>AETHER</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<style>
+:root{--tr:0.35s cubic-bezier(0.23,1,0.32,1);}
+body.solar{
+--bg:#0d1a0e;--bg2:#111f12;--bg3:#162218;
+--border:#1e3a20;--border2:#2a5230;
+--text:#c8e6c9;--text2:#81a882;--text3:#4a7a4c;
+--accent:#4caf6a;--accent2:#ffd54f;--accent3:#80cbc4;
+--glow:rgba(76,175,106,0.18);--glow2:rgba(255,213,79,0.12);
+--card:rgba(17,31,18,0.92);--danger:#ef5350;}
+body.lunar{
+--bg:#080c14;--bg2:#0d1220;--bg3:#111828;
+--border:#1a2540;--border2:#243560;
+--text:#c8d4e8;--text2:#8a9ec0;--text3:#4a5e82;
+--accent:#6b9fd4;--accent2:#a8c4e8;--accent3:#7eb8d4;
+--glow:rgba(107,159,212,0.18);--glow2:rgba(168,196,232,0.1);
+--card:rgba(13,18,32,0.94);--danger:#e07878;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);
+min-height:100vh;padding:0 0 70px;
+transition:background var(--tr),color var(--tr);
+background-image:
+radial-gradient(ellipse at 15% 0%,var(--glow2) 0%,transparent 55%),
+radial-gradient(ellipse at 85% 100%,var(--glow) 0%,transparent 55%);}
+.hdr{display:flex;align-items:center;justify-content:space-between;
+padding:22px 22px 0;max-width:480px;margin:0 auto;}
+.logo{font-family:'Space Mono',monospace;font-size:0.68rem;letter-spacing:5px;
+color:var(--accent);text-transform:uppercase;user-select:none;}
+.clk{font-family:'Space Mono',monospace;font-size:0.82rem;color:var(--text3);letter-spacing:2px;}
+.tpill{font-size:0.62rem;letter-spacing:2px;color:var(--text3);
+border:1px solid var(--border);padding:5px 12px;border-radius:20px;
+cursor:pointer;transition:all var(--tr);user-select:none;}
+.tpill:hover{border-color:var(--accent);color:var(--accent);}
+.sbar{max-width:480px;margin:14px auto 0;padding:0 22px;}
+.sinn{background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+padding:11px 16px;font-size:0.73rem;color:var(--text3);
+display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#stxt{color:var(--text2);flex:1;}
+#stimestamp{font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--text3);white-space:nowrap;}
+.offline-bar{background:rgba(220,80,80,0.1);border-color:var(--danger);}
+.offline-bar #stxt{color:var(--danger);}
+.psec{max-width:480px;margin:26px auto 0;padding:0 22px;
+display:flex;align-items:center;gap:18px;}
+.pbtn{width:76px;height:76px;border-radius:50%;border:2px solid var(--border2);
+background:var(--bg2);color:var(--text2);font-size:1.5rem;
+cursor:pointer;transition:all var(--tr);
+display:flex;align-items:center;justify-content:center;flex-shrink:0;
+position:relative;overflow:hidden;}
+.pbtn::before{content:'';position:absolute;inset:0;border-radius:50%;
+background:var(--glow);opacity:0;transition:opacity var(--tr);}
+.pbtn:hover::before{opacity:1;}
+.pbtn.on{border-color:var(--accent);color:var(--accent);
+box-shadow:0 0 28px var(--glow),0 0 56px var(--glow);}
+.pinfo{flex:1;}
+.pst{font-size:1.35rem;font-weight:600;color:var(--text);margin-bottom:3px;}
+.psub{font-size:0.76rem;color:var(--text3);letter-spacing:0.5px;}
+.tsec{max-width:480px;margin:20px auto 0;padding:0 22px;}
+.tcard{background:var(--card);border:1px solid var(--border);border-radius:22px;
+padding:24px;backdrop-filter:blur(12px);position:relative;overflow:hidden;}
+.tcard::before{content:'';position:absolute;top:-50px;right:-50px;
+width:180px;height:180px;border-radius:50%;background:var(--glow2);pointer-events:none;}
+.tlbl{font-size:0.6rem;letter-spacing:3px;color:var(--text3);
+text-transform:uppercase;margin-bottom:14px;}
+.tdsp{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+.tnum{font-family:'Space Mono',monospace;font-size:4.8rem;font-weight:700;
+color:var(--accent2);line-height:1;letter-spacing:-2px;}
+.tunit{font-size:1.4rem;color:var(--text3);align-self:flex-start;margin-top:8px;}
+.tctl{display:flex;flex-direction:column;gap:10px;}
+.tbtn{width:50px;height:50px;border-radius:50%;border:1px solid var(--border2);
+background:var(--bg3);color:var(--text);font-size:1.2rem;cursor:pointer;
+transition:all var(--tr);display:flex;align-items:center;justify-content:center;}
+.tbtn:hover{border-color:var(--accent);color:var(--accent);background:var(--bg2);}
+.qts{display:flex;gap:7px;flex-wrap:wrap;}
+.qtb{flex:1;min-width:48px;padding:9px 4px;border:1px solid var(--border);
+border-radius:11px;background:var(--bg3);color:var(--text2);
+font-family:'Space Mono',monospace;font-size:0.75rem;
+cursor:pointer;transition:all var(--tr);text-align:center;}
+.qtb:hover,.qtb.on{border-color:var(--accent2);color:var(--accent2);background:var(--bg2);}
+.easy-badge{display:inline-flex;align-items:center;gap:6px;
+font-size:0.68rem;color:var(--accent3);margin-top:12px;
+padding:6px 12px;border:1px solid var(--border2);border-radius:20px;
+background:var(--bg3);cursor:pointer;transition:all var(--tr);width:100%;
+justify-content:space-between;}
+.easy-badge:hover{border-color:var(--accent3);}
+.easy-badge.off{color:var(--text3);border-color:var(--border);}
+.easy-dot{width:6px;height:6px;border-radius:50%;background:var(--accent3);
+animation:pulse 2s infinite;}
+.easy-badge.off .easy-dot{background:var(--text3);animation:none;}
+.sec{max-width:480px;margin:14px auto 0;padding:0 22px;}
+.crd{background:var(--card);border:1px solid var(--border);border-radius:20px;
+padding:20px;backdrop-filter:blur(12px);}
+.clbl{font-size:0.6rem;letter-spacing:3px;color:var(--text3);
+text-transform:uppercase;margin-bottom:13px;}
+.fgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.fbtn{padding:13px 4px;border:1px solid var(--border);border-radius:13px;
+background:var(--bg3);color:var(--text2);font-size:0.73rem;
+cursor:pointer;transition:all var(--tr);text-align:center;
+display:flex;flex-direction:column;align-items:center;gap:5px;}
+.fi{font-size:1rem;}
+.fbtn:hover,.fbtn.on{border-color:var(--accent3);color:var(--accent3);background:var(--bg2);}
+.trow{display:flex;gap:9px;flex-wrap:wrap;}
+.mgbtn{flex:1;min-width:72px;padding:13px 8px;border:1px solid var(--border);
+border-radius:13px;background:var(--bg3);color:var(--text2);font-size:0.75rem;
+cursor:pointer;transition:all var(--tr);text-align:center;
+display:flex;flex-direction:column;align-items:center;gap:5px;}
+.mi{font-size:0.95rem;}
+.mgbtn:hover{border-color:var(--border2);}
+.mgbtn.on{border-color:var(--accent);color:var(--accent);background:var(--bg2);
+box-shadow:0 0 16px var(--glow);}
+.mgbtn.ton{border-color:var(--accent2);color:var(--accent2);
+box-shadow:0 0 16px var(--glow2);}
+.disp-row{display:flex;gap:8px;margin-top:10px;}
+.disp-btn{flex:1;padding:13px 8px;border:1px solid var(--border);
+border-radius:13px;background:var(--bg3);color:var(--text2);font-size:0.73rem;
+cursor:pointer;transition:all var(--tr);text-align:center;
+display:flex;flex-direction:column;align-items:center;gap:5px;}
+.disp-btn:hover{border-color:var(--border2);}
+.disp-btn.on{border-color:var(--accent2);color:var(--accent2);background:var(--bg2);
+box-shadow:0 0 16px var(--glow2);}
+.slpbtn{width:100%;padding:16px;border:1px solid var(--border2);border-radius:13px;
+background:var(--bg3);color:var(--text);font-family:'Outfit',sans-serif;
+font-size:0.86rem;cursor:pointer;transition:all var(--tr);
+display:flex;align-items:center;gap:12px;text-align:left;}
+.slpbtn:hover{border-color:var(--accent3);}
+.slpbtn.on{border-color:var(--accent3);color:var(--accent3);
+box-shadow:0 0 18px rgba(126,184,212,0.2);}
+.slpmeta{font-size:0.7rem;color:var(--text3);margin-top:10px;line-height:1.7;padding:0 2px;}
+.wktbtn{width:100%;padding:13px;border:1px solid var(--border);border-radius:12px;
+background:var(--bg3);color:var(--text2);font-family:'Outfit',sans-serif;
+font-size:0.83rem;cursor:pointer;transition:all var(--tr);
+display:flex;align-items:center;gap:10px;}
+.wktbtn:hover{border-color:var(--border2);}
+.wktbtn.on{border-color:var(--accent);color:var(--accent);}
+.wkpanel{display:none;margin-top:14px;}
+.wkpanel.open{display:block;}
+.wkrow{display:flex;gap:8px;margin-bottom:8px;align-items:center;}
+.wklbl{font-size:0.65rem;letter-spacing:2px;color:var(--text3);width:40px;flex-shrink:0;}
+.wkin{flex:1;padding:10px;border:1px solid var(--border2);border-radius:10px;
+background:var(--bg3);color:var(--text);font-family:'Space Mono',monospace;
+font-size:0.82rem;text-align:center;outline:none;transition:border-color var(--tr);}
+.wkin:focus{border-color:var(--accent);}
+.wksetbtn{width:100%;margin-top:10px;padding:13px;border:1px solid var(--accent);
+border-radius:11px;background:transparent;color:var(--accent);
+font-family:'Outfit',sans-serif;font-size:0.83rem;cursor:pointer;
+transition:all var(--tr);letter-spacing:1px;}
+.wksetbtn:hover{background:var(--glow);}
+.wkcancelbtn{width:100%;margin-top:6px;padding:10px;border:1px solid var(--border);
+border-radius:11px;background:transparent;color:var(--text3);
+font-family:'Outfit',sans-serif;font-size:0.78rem;cursor:pointer;
+transition:all var(--tr);}
+.wkcancelbtn:hover{border-color:var(--danger);color:var(--danger);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+.slpind{display:inline-block;width:6px;height:6px;border-radius:50%;
+background:var(--accent3);animation:pulse 2s infinite;margin-right:4px;}
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+</style></head>
+<body class="solar" id="body">
+
+<div class="hdr">
+<div class="logo" id="logoTxt">&#9675; AETHER</div>
+<div class="clk" id="clk">--:--</div>
+<div class="tpill" id="tpill" onclick="toggleTheme()">&#9728; SOLAR</div>
+</div>
+
+<div class="sbar"><div class="sinn" id="sinn">
+<span id="stxt">Connecting...</span>
+<span id="stimestamp"></span>
+</div></div>
+
+<div class="psec">
+<button class="pbtn" id="pbtn" onclick="togglePower()">&#9211;</button>
+<div class="pinfo">
+<div class="pst" id="pst">STANDBY</div>
+<div class="psub" id="psub">tap to activate</div>
+</div></div>
+
+<div class="tsec"><div class="tcard">
+<div class="tlbl">Temperature</div>
+<div class="tdsp">
+<div><span class="tnum" id="tnum">22</span><span class="tunit">&deg;C</span></div>
+<div class="tctl">
+<button class="tbtn" onclick="chTemp(1)">&#9650;</button>
+<button class="tbtn" onclick="chTemp(-1)">&#9660;</button>
+</div></div>
+<div class="qts">
+<button class="qtb" onclick="setTemp(17)">17&deg;</button>
+<button class="qtb" onclick="setTemp(18)">18&deg;</button>
+<button class="qtb" onclick="setTemp(20)">20&deg;</button>
+<button class="qtb" onclick="setTemp(22)">22&deg;</button>
+<button class="qtb" onclick="setTemp(24)">24&deg;</button>
+<button class="qtb" onclick="setTemp(26)">26&deg;</button>
+</div>
+<div class="easy-badge on" id="easyBadge" onclick="toggleEasyMode()">
+<div style="display:flex;align-items:center;gap:7px;">
+<div class="easy-dot" id="easyDot"></div>
+<span id="easyTxt">Easy Mode &middot; 22&deg; &rarr; 24&deg; over 2hrs</span>
+</div>
+<span style="font-size:0.6rem;opacity:0.6;">tap to toggle</span>
+</div>
+</div></div>
+
+<div class="sec"><div class="crd">
+<div class="clbl">Airflow</div>
+<div class="fgrid">
+<button class="fbtn" id="f1" onclick="setFan(1,'f1')"><span class="fi">&#128168;</span>High</button>
+<button class="fbtn on" id="f2" onclick="setFan(2,'f2')"><span class="fi">&#127788;</span>Med</button>
+<button class="fbtn" id="f4" onclick="setFan(4,'f4')"><span class="fi">&#127807;</span>Low</button>
+<button class="fbtn" id="f7" onclick="setFan(7,'f7')"><span class="fi">&#9854;</span>Auto</button>
+</div></div></div>
+
+<div class="sec"><div class="crd">
+<div class="clbl">Modes</div>
+<div class="trow">
+<button class="mgbtn" id="tbtn" onclick="toggleTurbo()"><span class="mi">&#9889;</span>Turbo</button>
+<button class="mgbtn" id="svbtn" onclick="toggleSaver()"><span class="mi">&#127807;</span>Saver</button>
+<button class="mgbtn on" id="swbtn" onclick="toggleSwing()"><span class="mi">&#8597;</span>Swing</button>
+</div>
+<div class="clbl" style="margin-top:14px;margin-bottom:10px;">Display LED</div>
+<div class="disp-row">
+<button class="disp-btn" id="dlOn" onclick="setLamp(true)">
+<span style="font-size:1.1rem">&#128161;</span>On</button>
+<button class="disp-btn" id="dlOff" onclick="setLamp(false)">
+<span style="font-size:1.1rem">&#9898;</span>Off</button>
+</div>
+</div></div>
+
+<div class="sec"><div class="crd">
+<div class="clbl">Sleep Protocol</div>
+<button class="slpbtn" id="slpbtn" onclick="toggleSleep()">
+<span style="font-size:1.2rem">&#127769;</span>
+<div>
+<div style="font-weight:500">Smart Sleep</div>
+<div style="font-size:0.7rem;color:var(--text3);margin-top:2px" id="slpsub">
+17&deg; &rarr; 19&deg; over 3hrs &middot; display off</div>
+</div></button>
+<div class="slpmeta" id="slpmeta">
+Starts cool at 17&deg;C &middot; warms to 18&deg; after 1hr &middot; settles at 19&deg; &middot; holds 19-20&deg; through the night
+</div>
+</div></div>
+
+<div class="sec"><div class="crd">
+<div class="clbl">Wake Timer</div>
+<button class="wktbtn" id="wktbtn" onclick="toggleWakePanel()">
+<span>&#9728;</span><span id="wktlbl">Set scheduled on / off</span>
+</button>
+<div class="wkpanel" id="wkpanel">
+<div class="wkrow" style="margin-top:14px;">
+<span class="wklbl">ON</span>
+<input class="wkin" type="number" id="onh" placeholder="HH" min="0" max="23" value="7">
+<input class="wkin" type="number" id="onm" placeholder="MM" min="0" max="59" value="0">
+</div>
+<div class="wkrow">
+<span class="wklbl">OFF</span>
+<input class="wkin" type="number" id="ofh" placeholder="HH" min="0" max="23" value="22">
+<input class="wkin" type="number" id="ofm" placeholder="MM" min="0" max="59" value="0">
+</div>
+<div class="wkrow">
+<span class="wklbl">TEMP</span>
+<input class="wkin" type="number" id="wkt" placeholder="22" min="16" max="30" value="22">
+</div>
+<button class="wksetbtn" onclick="setWake()">ACTIVATE</button>
+<button class="wkcancelbtn" id="wkcancelbtn" style="display:none" onclick="cancelWake()">Cancel timer</button>
+</div>
+</div></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// MQTT CONFIG — fill these in with your HiveMQ Cloud details
+// ═══════════════════════════════════════════════════════════════════════════
+const MQTT_HOST = "2a54352735b64c89a36b007e04cafe3c.s1.eu.hivemq.cloud";
+const MQTT_PORT = 8884;                    // WebSocket TLS port for browsers
+const MQTT_USER = "thragg010";
+const MQTT_PASS = "Iamqt123";
+const TOPIC_STATE = "aether/state";
+const TOPIC_CMD    = "aether/cmd";
+// ═══════════════════════════════════════════════════════════════════════════
+
+var S={power:false,temp:22,fan:2,swing:true,turbo:false,saver:false,
+lamp:true,easyMode:true,sleep:false,easyRunning:false,
+wakeOn:false,wakeOff:false,
+wakeOnHour:7,wakeOnMin:0,wakeOffHour:0,wakeOffMin:0,wakeTemp:22,
+lastCmd:'',time:'--:--',hour:12};
+var manualTheme=null;
+var mqttClient=null;
+var lastStateReceived=0;
+var staleCheckTimer=null;
+
+// ── MQTT CONNECTION ──────────────────────────────────────────────────────────
+function connectMqtt(){
+  const clientId = 'aether-web-' + Math.random().toString(16).substr(2,8);
+  const url = 'wss://' + MQTT_HOST + ':' + MQTT_PORT + '/mqtt';
+  mqttClient = mqtt.connect(url, {
+    clientId: clientId,
+    username: MQTT_USER,
+    password: MQTT_PASS,
+    clean: true,
+    reconnectPeriod: 3000
+  });
+
+  mqttClient.on('connect', function(){
+    document.getElementById('sinn').classList.remove('offline-bar');
+    setSt('Connected');
+    mqttClient.subscribe(TOPIC_STATE);
+  });
+
+  mqttClient.on('message', function(topic, message){
+    try{
+      S = JSON.parse(message.toString());
+      lastStateReceived = Date.now();
+      syncUI();
+    }catch(e){ console.error('Bad state JSON', e); }
+  });
+
+  mqttClient.on('reconnect', function(){
+    document.getElementById('sinn').classList.add('offline-bar');
+    document.getElementById('stxt').textContent = 'Reconnecting...';
+  });
+
+  mqttClient.on('close', function(){
+    document.getElementById('sinn').classList.add('offline-bar');
+    document.getElementById('stxt').textContent = 'Disconnected';
+  });
+
+  mqttClient.on('error', function(err){
+    console.error('MQTT error', err);
+  });
+}
+
+function publish(action, extra){
+  if(!mqttClient || !mqttClient.connected){
+    setSt('Not connected — waiting to reconnect');
+    return;
+  }
+  var payload = Object.assign({action:action}, extra||{});
+  mqttClient.publish(TOPIC_CMD, JSON.stringify(payload));
+  setSt('Sent: ' + action);
+}
+
+// ── STALE STATE WATCHDOG — device may be offline if no message in 3 min ─────
+function startStaleCheck(){
+  if(staleCheckTimer) clearInterval(staleCheckTimer);
+  staleCheckTimer = setInterval(function(){
+    if(lastStateReceived === 0) return;
+    var elapsed = Date.now() - lastStateReceived;
+    if(elapsed > 180000){
+      document.getElementById('sinn').classList.add('offline-bar');
+      document.getElementById('stxt').textContent = 'Device may be offline';
+    }
+  }, 15000);
+}
+
+// ── THEME ─────────────────────────────────────────────────────────────────
+function applyTheme(t){
+  document.getElementById('body').className=t;
+  var pill=document.getElementById('tpill');
+  var logo=document.getElementById('logoTxt');
+  if(t==='solar'){pill.textContent='\u2600 SOLAR';logo.textContent='\u25CB AETHER';}
+  else{pill.textContent='\u263D LUNAR';logo.textContent='\u263E AETHER';}
+}
+function autoTheme(){
+  if(manualTheme)return;
+  applyTheme((S.hour>=19||S.hour<6)?'lunar':'solar');
+}
+function toggleTheme(){
+  var c=document.getElementById('body').className;
+  manualTheme=c==='solar'?'lunar':'solar';applyTheme(manualTheme);
+}
+
+// ── SYNC UI FROM STATE ───────────────────────────────────────────────────────
+function syncUI(){
+  document.getElementById('clk').textContent=S.time;
+  autoTheme();
+  syncPower();syncQuickTemps();syncFan();syncModes();syncLamp();
+  syncSleep();syncEasyMode();syncWake();
+  document.getElementById('tnum').textContent=S.temp;
+  document.getElementById('stimestamp').textContent=S.lastCmd;
+  document.getElementById('stxt').textContent='Ready';
+  document.getElementById('sinn').classList.remove('offline-bar');
+}
+
+function syncPower(){
+  var b=document.getElementById('pbtn');
+  if(S.power){b.classList.add('on');
+    document.getElementById('pst').textContent='ACTIVE';
+    document.getElementById('psub').textContent=S.temp+'\u00B0C \u00B7 '+flbl(S.fan);
+  }else{b.classList.remove('on');
+    document.getElementById('pst').textContent='STANDBY';
+    document.getElementById('psub').textContent='tap to activate';}
+}
+
+function syncQuickTemps(){
+  document.querySelectorAll('.qtb').forEach(function(b){
+    b.classList.toggle('on',parseInt(b.textContent)===S.temp);});
+}
+
+function syncFan(){
+  ['f1','f2','f4','f7'].forEach(function(id){document.getElementById(id).classList.remove('on');});
+  var map={1:'f1',2:'f2',4:'f4',7:'f7'};
+  if(map[S.fan])document.getElementById(map[S.fan]).classList.add('on');
+}
+
+function syncModes(){
+  document.getElementById('tbtn').classList.toggle('ton',S.turbo);
+  document.getElementById('svbtn').classList.toggle('on',S.saver);
+  document.getElementById('swbtn').classList.toggle('on',S.swing);
+}
+
+function syncLamp(){
+  document.getElementById('dlOn').classList.toggle('on',S.lamp);
+  document.getElementById('dlOff').classList.toggle('on',!S.lamp);
+}
+
+function syncSleep(){
+  var btn=document.getElementById('slpbtn');
+  var sub=document.getElementById('slpsub');
+  var meta=document.getElementById('slpmeta');
+  btn.classList.toggle('on',S.sleep);
+  if(S.sleep){
+    sub.innerHTML='<span class="slpind"></span>Active \u00B7 adjusting through the night';
+    meta.textContent='Running \u00B7 temperature adjusts automatically \u00B7 display off';
+  }else{
+    sub.textContent='17\u00B0 \u2192 19\u00B0 over 3hrs \u00B7 display off';
+    meta.textContent='Starts cool at 17\u00B0C \u00B7 warms to 18\u00B0 after 1hr \u00B7 settles at 19\u00B0 \u00B7 holds 19-20\u00B0 through the night';
+  }
+}
+
+function syncEasyMode(){
+  var badge=document.getElementById('easyBadge');
+  var dot=document.getElementById('easyDot');
+  var txt=document.getElementById('easyTxt');
+  if(S.easyMode){
+    badge.classList.remove('off');dot.style.animation='pulse 2s infinite';
+    txt.textContent=S.easyRunning?'Easy Mode \u00B7 running...':'Easy Mode \u00B7 22\u00B0 \u2192 24\u00B0 over 2hrs';
+  }else{
+    badge.classList.add('off');dot.style.animation='none';
+    txt.textContent='Easy Mode \u00B7 off';
+  }
+}
+
+function syncWake(){
+  var active=S.wakeOn||S.wakeOff;
+  var btn=document.getElementById('wktbtn');
+  var lbl=document.getElementById('wktlbl');
+  var cancelBtn=document.getElementById('wkcancelbtn');
+  btn.classList.toggle('on',active);
+  cancelBtn.style.display=active?'block':'none';
+  if(active){
+    var parts=[];
+    if(S.wakeOn) parts.push('ON '+String(S.wakeOnHour).padStart(2,'0')+':'+String(S.wakeOnMin).padStart(2,'0'));
+    if(S.wakeOff) parts.push('OFF '+String(S.wakeOffHour).padStart(2,'0')+':'+String(S.wakeOffMin).padStart(2,'0'));
+    if(S.wakeTemp) parts.push(S.wakeTemp+'\u00B0C');
+    lbl.textContent='\u23F0 '+parts.join(' \u00B7 ');
+    document.getElementById('onh').value=S.wakeOnHour;
+    document.getElementById('onm').value=S.wakeOnMin;
+    document.getElementById('ofh').value=S.wakeOffHour;
+    document.getElementById('ofm').value=S.wakeOffMin;
+    document.getElementById('wkt').value=S.wakeTemp;
+  }else{
+    lbl.textContent='Set scheduled on / off';
+  }
+}
+
+function setSt(m){
+  document.getElementById('stxt').textContent=m;
+  document.getElementById('stimestamp').textContent='just now';
+}
+function flbl(f){return{1:'High',2:'Medium',4:'Low',7:'Auto'}[f]||'Auto';}
+
+// ── CONTROLS — optimistic UI update + publish ────────────────────────────────
+function togglePower(){S.power=!S.power;syncPower();publish(S.power?'on':'off');}
+
+function chTemp(d){var t=S.temp+d;if(t<16)t=16;if(t>30)t=30;setTemp(t);}
+function setTemp(t){
+  S.temp=t;S.easyRunning=false;
+  document.getElementById('tnum').textContent=t;
+  syncQuickTemps();syncPower();
+  publish('temp',{value:t});
+}
+
+function setFan(v,id){
+  S.fan=v;syncFan();syncPower();
+  publish('fan',{value:v});
+}
+
+function toggleTurbo(){
+  S.turbo=!S.turbo;
+  syncModes();
+  publish('turbo');
+}
+
+function toggleSaver(){
+  S.saver=!S.saver;
+  if(S.saver){S.turbo=false;S.temp=24;}else{S.temp=22;}
+  document.getElementById('tnum').textContent=S.temp;
+  syncQuickTemps();syncModes();syncPower();
+  publish('saver');
+}
+
+function toggleSwing(){S.swing=!S.swing;syncModes();publish('swing');}
+function setLamp(on){S.lamp=on;syncLamp();publish('lamp',{value:on});}
+
+function toggleSleep(){
+  S.sleep=!S.sleep;
+  if(S.sleep){S.power=true;S.lamp=false;syncLamp();syncPower();}
+  syncSleep();
+  publish('sleep');
+}
+
+function toggleEasyMode(){S.easyMode=!S.easyMode;syncEasyMode();publish('easymode');}
+
+function toggleWakePanel(){document.getElementById('wkpanel').classList.toggle('open');}
+
+function setWake(){
+  var onh=parseInt(document.getElementById('onh').value);
+  var onm=parseInt(document.getElementById('onm').value);
+  var ofh=parseInt(document.getElementById('ofh').value);
+  var ofm=parseInt(document.getElementById('ofm').value);
+  var t=parseInt(document.getElementById('wkt').value);
+  publish('waketimer',{onh:onh,onm:onm,ofh:ofh,ofm:ofm,t:t});
+  document.getElementById('wkpanel').classList.remove('open');
+}
+
+function cancelWake(){
+  publish('waketimer',{cancel:true});
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+connectMqtt();
+startStaleCheck();
+</script>
+</body></html>
