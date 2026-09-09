@@ -3,8 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="theme-color" content="#0b1510">
-<title>AETHER v2.2</title>
+<meta name="theme-color" content="#eef3ef">
+<meta name="color-scheme" content="light dark">
+<script id="aether-theme-boot">
+(()=>{try{
+  const mode=localStorage.getItem("aether_theme_mode")||"auto";
+  const d=new Date(), mins=d.getHours()*60+d.getMinutes();
+  const auto=(mins>=390&&mins<1140)?"day":"night";
+  document.documentElement.dataset.palette=mode==="auto"?auto:mode;
+}catch(e){document.documentElement.dataset.palette="night"}})();
+</script>
+<title>AETHER</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -116,6 +125,137 @@ transition:
   to{filter:brightness(1.18);opacity:1}
 }
 @media(max-width:390px){.temp{font-size:4.1rem}.grid4{grid-template-columns:repeat(2,1fr)}}
+
+
+/* AETHER_UI_V23 ------------------------------------------------------------
+   Mineral Day / Nocturne. Presentation only: MQTT and control logic unchanged. */
+html[data-palette="day"]{
+  color-scheme:light;
+  --bg:#edf2ee;--panel:#f7faf8;--panel2:#e7eee9;--line:#d3ddd6;
+  --text:#18241d;--muted:#68776e;--accent:#357a5d;--warm:#a6753d;
+  --cyan:#407985;--danger:#b85656;--shadow:0 18px 48px rgba(40,61,48,.11);
+  --glass:rgba(248,251,249,.82);--glass-strong:rgba(250,252,250,.94);
+  --ambient-a:rgba(150,184,161,.28);--ambient-b:rgba(209,174,126,.20);
+  --accent-soft:rgba(53,122,93,.095);--warm-soft:rgba(166,117,61,.105);
+  --cyan-soft:rgba(64,121,133,.095);--control-hi:rgba(255,255,255,.72);
+  --switch-off:#d4ded7;--modal-bg:rgba(237,242,238,.94);--accent-ink:#f5fbf7;
+  --temp-glow:rgba(166,117,61,.12);--edge-highlight:rgba(255,255,255,.78);
+}
+html[data-palette="night"]{
+  color-scheme:dark;
+  --bg:#080d12;--panel:#0d141a;--panel2:#121c23;--line:#1d2a32;
+  --text:#d6e1e4;--muted:#73818a;--accent:#79aa92;--warm:#c3a06f;
+  --cyan:#78a7b5;--danger:#d56c6c;--shadow:0 20px 64px rgba(0,0,0,.38);
+  --glass:rgba(13,20,26,.82);--glass-strong:rgba(14,22,29,.94);
+  --ambient-a:rgba(83,132,111,.12);--ambient-b:rgba(110,135,163,.08);
+  --accent-soft:rgba(121,170,146,.10);--warm-soft:rgba(195,160,111,.09);
+  --cyan-soft:rgba(120,167,181,.09);--control-hi:rgba(255,255,255,.035);
+  --switch-off:#202d34;--modal-bg:rgba(7,12,17,.95);--accent-ink:#07100b;
+  --temp-glow:rgba(195,160,111,.08);--edge-highlight:rgba(255,255,255,.055);
+}
+
+html,body{background:var(--bg)!important;color:var(--text);}
+body{
+  min-height:100svh;
+  background-image:
+    radial-gradient(700px 460px at -6% -8%,var(--ambient-a),transparent 68%),
+    radial-gradient(620px 420px at 106% 22%,var(--ambient-b),transparent 70%),
+    linear-gradient(180deg,var(--bg),var(--bg))!important;
+  transition:background-color .45s ease,color .35s ease;
+}
+.shell{max-width:540px;padding-bottom:12px}
+.top{margin:2px 2px 17px;min-height:42px}
+.brandGroup{display:flex;flex-direction:column;gap:3px;min-width:0}
+.brand{font-size:.73rem;letter-spacing:.30em;color:var(--accent);line-height:1.1}
+.brandSub{font:500 .47rem "Space Mono",monospace;letter-spacing:.22em;color:var(--muted);opacity:.78}
+.topRight{display:flex;align-items:center;gap:9px}
+.clock{font-size:.72rem;letter-spacing:.09em;font-variant-numeric:tabular-nums}
+.themeToggle{
+  min-width:70px;padding:7px 9px;border:1px solid var(--line);border-radius:999px;
+  background:var(--glass);color:var(--muted);font:600 .56rem "Space Mono",monospace;
+  letter-spacing:.08em;cursor:pointer;box-shadow:inset 0 1px 0 var(--edge-highlight);
+  transition:transform .1s ease,border-color .2s ease,color .2s ease,background .35s ease;
+}
+.themeToggle:hover{border-color:color-mix(in srgb,var(--accent) 52%,var(--line));color:var(--accent)}
+.themeToggle:active{transform:scale(.96)}
+
+.status{
+  background:var(--glass);border-color:var(--line);border-radius:15px;
+  box-shadow:inset 0 1px 0 var(--edge-highlight);backdrop-filter:blur(18px) saturate(115%);
+}
+.dot{width:7px;height:7px}
+.dot.ok{box-shadow:0 0 0 3px var(--accent-soft),0 0 12px color-mix(in srgb,var(--accent) 42%,transparent)}
+.statusText{font-weight:450}
+
+.card{
+  position:relative;overflow:hidden;background:var(--glass);border-color:var(--line);
+  border-radius:24px;padding:20px;box-shadow:var(--shadow),inset 0 1px 0 var(--edge-highlight);
+  backdrop-filter:blur(20px) saturate(112%);
+  transition:background .4s ease,border-color .3s ease,box-shadow .3s ease,transform .16s ease;
+}
+.card::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(125deg,var(--control-hi),transparent 26%);opacity:.34}
+.powerCard{padding:20px 21px}
+.powerCard::after{content:"";position:absolute;width:150px;height:150px;border-radius:50%;right:-70px;top:-75px;background:var(--accent-soft);filter:blur(4px);pointer-events:none}
+.tempCard::after{content:"";position:absolute;width:230px;height:230px;border-radius:50%;left:-75px;top:-115px;background:var(--temp-glow);filter:blur(2px);pointer-events:none}
+.powerRow,.tempBox,.chips,.grid4,.grid3,.toggleRow,.scheduleHead,.schedulePanel,.metaGrid{position:relative;z-index:1}
+.label,.eyebrow{color:var(--muted);font-weight:600}
+.bigState{letter-spacing:-.025em}
+.sub{line-height:1.42}
+
+.power{
+  width:80px;height:80px;border-color:var(--line);
+  background:radial-gradient(circle at 38% 28%,var(--control-hi),transparent 42%),var(--panel2);
+  box-shadow:inset 0 1px 0 var(--edge-highlight),0 8px 20px rgba(0,0,0,.07);
+}
+.power:hover{border-color:color-mix(in srgb,var(--accent) 46%,var(--line))}
+.power.on{
+  background:radial-gradient(circle at 38% 28%,var(--control-hi),transparent 42%),var(--accent-soft);
+  border-color:var(--accent);color:var(--accent);
+  box-shadow:0 0 0 5px var(--accent-soft),0 12px 28px color-mix(in srgb,var(--accent) 14%,transparent),inset 0 1px 0 var(--edge-highlight);
+}
+
+.temp{font-size:5rem;color:var(--warm);text-shadow:0 8px 35px var(--temp-glow);position:relative;z-index:1}
+.temp small{font-weight:400}
+.round,.chip,.mode,.day,.in,.meta,.ghost{
+  background:color-mix(in srgb,var(--panel2) 91%,transparent);border-color:var(--line);
+  box-shadow:inset 0 1px 0 var(--edge-highlight);
+}
+.round:hover,.chip:hover,.mode:hover,.day:hover,.ghost:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--line));color:var(--text)}
+.chip.on{background:var(--warm-soft);border-color:color-mix(in srgb,var(--warm) 72%,var(--line));color:var(--warm)}
+.mode.on{background:var(--cyan-soft);border-color:color-mix(in srgb,var(--cyan) 72%,var(--line));color:var(--cyan)}
+.mode.hot.on{background:var(--warm-soft);border-color:var(--warm);color:var(--warm)}
+
+.toggleRow{padding:12px 1px}
+.toggleText b{font-weight:550;letter-spacing:-.01em}
+.switch{background:var(--switch-off);border-color:var(--line);box-shadow:inset 0 1px 3px rgba(0,0,0,.08)}
+.switch:after{background:color-mix(in srgb,var(--muted) 82%,white);box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.switch.on{background:var(--accent-soft);border-color:var(--accent)}
+.switch.on:after{background:var(--accent)}
+
+.scheduleCard{padding-bottom:18px}
+.in{transition:border-color .18s ease,background .3s ease;min-height:40px}
+.in:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.day.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 8px 22px var(--accent-soft)}
+.primary:hover{filter:brightness(1.04)}
+.meta{padding:11px 12px;border-radius:12px}
+.meta b{font-size:.68rem}
+
+.login{background:var(--modal-bg);backdrop-filter:blur(18px)}
+.loginBox{background:var(--glass-strong);border-color:var(--line);border-radius:25px;box-shadow:var(--shadow),inset 0 1px 0 var(--edge-highlight)}
+.loginBox h2{font-size:1.12rem;letter-spacing:-.02em}
+.note{opacity:.80;text-align:center;max-width:440px;margin:15px auto 0}
+
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 42%,transparent)}
+@media (max-width:390px){
+  body{padding-left:11px;padding-right:11px}.card{border-radius:21px;padding:17px}.temp{font-size:4.15rem}
+  .themeToggle{min-width:65px;padding-inline:8px}.brandSub{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+}
+/* /AETHER_UI_V23 */
+
 </style>
 </head>
 <body>
@@ -133,8 +273,14 @@ transition:
 
 <div class="shell">
   <div class="top">
-    <div class="brand">◯ AETHER / V2.2</div>
-    <div class="clock" id="clock">--:--</div>
+    <div class="brandGroup">
+      <div class="brand">◯ AETHER</div>
+      <div class="brandSub">CLIMATE CONTROL</div>
+    </div>
+    <div class="topRight">
+      <div class="clock" id="clock">--:--</div>
+      <button class="themeToggle" id="themeToggle" type="button" onclick="cycleTheme()" aria-label="Change color theme">◐ AUTO</button>
+    </div>
   </div>
 
   <div class="status">
@@ -144,7 +290,7 @@ transition:
     <button class="ghost" style="flex:0;padding:6px 9px" onclick="resync()">↻</button>
   </div>
 
-  <div class="card">
+  <div class="card powerCard">
     <div class="powerRow">
       <button class="power" id="power" onclick="cmdSet('power',!viewValue('power',S.power))">⏻</button>
       <div>
@@ -155,7 +301,7 @@ transition:
     </div>
   </div>
 
-  <div class="card">
+  <div class="card tempCard">
     <div class="label">Temperature</div>
     <div class="tempBox">
       <div class="temp"><span id="temp">22</span><small>°C</small></div>
@@ -174,7 +320,7 @@ transition:
     </div>
   </div>
 
-  <div class="card">
+  <div class="card airflowCard">
     <div class="label">Airflow</div>
     <div class="grid4">
       <button class="mode fan" data-f="1" onclick="cmdSet('fan',1)">High</button>
@@ -184,7 +330,7 @@ transition:
     </div>
   </div>
 
-  <div class="card">
+  <div class="card modesCard">
     <div class="label">Modes</div>
     <div class="grid3">
       <button class="mode hot" id="turbo" onclick="cmdSet('turbo',!viewValue('turbo',S.turbo))">⚡ Turbo</button>
@@ -208,7 +354,7 @@ transition:
     </div>
   </div>
 
-  <div class="card">
+  <div class="card scheduleCard">
     <div class="scheduleHead">
       <div>
         <div class="label" style="margin:0">Schedule</div>
@@ -272,6 +418,39 @@ transition:
 
 <script>
 // AETHER_V22_FRESHNESS
+// AETHER_UI_V23
+const AETHER_THEME_KEY="aether_theme_mode";
+let aetherThemeMode=localStorage.getItem(AETHER_THEME_KEY)||"auto";
+if(!["auto","day","night"].includes(aetherThemeMode)) aetherThemeMode="auto";
+
+function autoPaletteNow(){
+  const d=new Date(), mins=d.getHours()*60+d.getMinutes();
+  return (mins>=390 && mins<1140) ? "day" : "night"; // 06:30–19:00
+}
+
+function applyAetherTheme(){
+  const palette=aetherThemeMode==="auto" ? autoPaletteNow() : aetherThemeMode;
+  document.documentElement.dataset.palette=palette;
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.content=palette==="night" ? "#080d12" : "#edf2ee";
+
+  const btn=document.getElementById("themeToggle");
+  if(btn){
+    btn.textContent=aetherThemeMode==="auto" ? "◐ AUTO" : aetherThemeMode==="day" ? "☀ DAY" : "☾ NIGHT";
+    btn.title=aetherThemeMode==="auto" ? `Theme: Auto (${palette})` : `Theme: ${aetherThemeMode}`;
+    btn.setAttribute("aria-label",btn.title+". Click to change.");
+  }
+}
+
+function cycleTheme(){
+  aetherThemeMode=aetherThemeMode==="auto" ? "day" : aetherThemeMode==="day" ? "night" : "auto";
+  localStorage.setItem(AETHER_THEME_KEY,aetherThemeMode);
+  applyAetherTheme();
+}
+
+applyAetherTheme();
+setInterval(()=>{ if(aetherThemeMode==="auto") applyAetherTheme(); },60000);
+
 const MQTT_HOST = "2a54352735b64c89a36b007e04cafe3c.s1.eu.hivemq.cloud";
 const MQTT_PORT = 8884;
 const TOPIC_CMD = "aether/bedroom/cmd";
