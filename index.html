@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0b1510">
+<title>AETHER v2.2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="./mqtt.min.js"></script>
+<style>
+:root{
+  --bg:#09110c;--panel:#0e1912;--panel2:#132019;--line:#203329;
+  --text:#d9eadf;--muted:#789280;--accent:#68d391;--warm:#ffd166;
+  --cyan:#78dce8;--danger:#ff6b6b;--shadow:0 18px 60px rgba(0,0,0,.28);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:Outfit,sans-serif;background:
+radial-gradient(900px 500px at 10% -10%,rgba(104,211,145,.12),transparent 55%),
+radial-gradient(700px 450px at 100% 100%,rgba(120,220,232,.08),transparent 60%),
+var(--bg);color:var(--text)}
+body{padding:20px 14px 48px}
+button,input{font:inherit}
+button{touch-action:manipulation}
+.shell{max-width:520px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 16px}
+.brand{font:700 .72rem "Space Mono";letter-spacing:.28em;color:var(--accent)}
+.clock{font:400 .74rem "Space Mono";color:var(--muted)}
+.status{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:14px;
+padding:11px 13px;background:rgba(14,25,18,.82);backdrop-filter:blur(14px);margin-bottom:14px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);box-shadow:0 0 0 3px rgba(255,255,255,.02)}
+.dot.ok{background:var(--accent);box-shadow:0 0 14px rgba(104,211,145,.55)}
+.dot.bad{background:var(--danger)}
+.statusText{font-size:.75rem;color:var(--muted);flex:1}
+.statusMeta{font:400 .64rem "Space Mono";color:var(--muted)}
+.card{background:linear-gradient(180deg,rgba(19,32,25,.94),rgba(14,25,18,.94));
+border:1px solid var(--line);border-radius:22px;padding:19px;margin:12px 0;box-shadow:var(--shadow)}
+.powerRow{display:flex;align-items:center;gap:18px}
+.power{width:82px;height:82px;border-radius:50%;border:2px solid var(--line);background:var(--panel2);
+color:var(--muted);font-size:1.55rem;cursor:pointer;transition:.2s}
+.power.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 34px rgba(104,211,145,.18)}
+.eyebrow{font-size:.58rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.bigState{font-size:1.45rem;font-weight:600}
+.sub{font-size:.75rem;color:var(--muted);margin-top:3px}
+.tempBox{display:flex;justify-content:space-between;align-items:center}
+.temp{font:700 4.8rem "Space Mono";letter-spacing:-.08em;color:var(--warm);line-height:1}
+.temp small{font-size:1.15rem;color:var(--muted);letter-spacing:0}
+.step{display:grid;gap:8px}
+.round{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
+.chip{flex:1;min-width:52px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);
+padding:9px 6px;border-radius:11px;cursor:pointer;font:400 .72rem "Space Mono"}
+.chip.on{border-color:var(--warm);color:var(--warm)}
+.label{font-size:.58rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mode{border:1px solid var(--line);background:var(--panel2);color:var(--muted);padding:13px 4px;
+border-radius:13px;cursor:pointer;font-size:.72rem}
+.mode.on{border-color:var(--cyan);color:var(--cyan)}
+.mode.hot.on{border-color:var(--warm);color:var(--warm)}
+.toggleRow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.toggleRow:first-of-type{border-top:0}
+.toggleText b{font-size:.85rem;font-weight:500}
+.toggleText span{display:block;color:var(--muted);font-size:.68rem;margin-top:2px;line-height:1.35}
+.switch{width:48px;height:27px;border-radius:18px;background:#26372d;border:1px solid var(--line);position:relative;cursor:pointer}
+.switch:after{content:"";position:absolute;width:21px;height:21px;top:2px;left:3px;border-radius:50%;background:var(--muted);transition:.2s}
+.switch.on{background:rgba(104,211,145,.16);border-color:var(--accent)}
+.switch.on:after{left:22px;background:var(--accent)}
+.scheduleHead{display:flex;justify-content:space-between;align-items:center}
+.schedulePanel{margin-top:12px}
+.row{display:grid;grid-template-columns:80px 1fr 1fr;gap:8px;align-items:center;margin:8px 0}
+.row label{font-size:.68rem;color:var(--muted)}
+.in{width:100%;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px;border-radius:10px;outline:none}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:10px 0}
+.day{border:1px solid var(--line);background:var(--panel2);color:var(--muted);padding:9px 0;border-radius:9px;font-size:.65rem;cursor:pointer}
+.day.on{color:var(--accent);border-color:var(--accent)}
+.actions{display:flex;gap:8px;margin-top:12px}
+.primary,.ghost{flex:1;padding:12px;border-radius:11px;cursor:pointer}
+.primary{border:1px solid var(--accent);background:var(--accent);color:#08100b;font-weight:600}
+.ghost{border:1px solid var(--line);background:transparent;color:var(--muted)}
+.metaGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.meta{border:1px solid var(--line);border-radius:11px;padding:10px;background:var(--panel2)}
+.meta b{display:block;font:400 .7rem "Space Mono";color:var(--text)}
+.meta span{font-size:.62rem;color:var(--muted)}
+.login{position:fixed;inset:0;background:rgba(4,9,6,.94);display:flex;align-items:center;justify-content:center;padding:18px;z-index:10}
+.login.hidden{display:none}
+.loginBox{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:var(--shadow)}
+.loginBox h2{margin:0 0 5px;font-size:1.05rem}
+.loginBox p{margin:0 0 14px;color:var(--muted);font-size:.74rem;line-height:1.45}
+.loginBox .in{margin:5px 0}
+.remember{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:.7rem;margin:9px 0 3px}
+.error{color:var(--danger);font-size:.7rem;min-height:1em;margin-top:8px}
+.note{font-size:.66rem;color:var(--muted);line-height:1.5;margin:12px 3px}
+/* Never freeze the entire remote while MQTT confirms a command. */
+.power,.round,.chip,.mode,.switch,.primary,.ghost,.day{
+transition:
+  transform .09s ease,
+  border-color .18s ease,
+  color .18s ease,
+  background-color .18s ease,
+  box-shadow .18s ease,
+  opacity .18s ease,
+  filter .18s ease
+}
+.power:active,.round:active,.chip:active,.mode:active,
+.primary:active,.ghost:active,.day:active{
+  transform:scale(.965)
+}
+.switch:active{transform:scale(.94)}
+.is-pending{
+  animation:aetherPending .55s ease-in-out infinite alternate
+}
+@keyframes aetherPending{
+  from{filter:brightness(1);opacity:.72}
+  to{filter:brightness(1.18);opacity:1}
+}
+@media(max-width:390px){.temp{font-size:4.1rem}.grid4{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="login" id="login">
+  <div class="loginBox">
+    <h2>Connect to AETHER</h2>
+    <p>Use a dedicated HiveMQ web user that can only publish to <code>aether/bedroom/cmd</code> and subscribe to state/status.</p>
+    <input class="in" id="user" placeholder="MQTT username" autocomplete="username">
+    <input class="in" id="pass" type="password" placeholder="MQTT password" autocomplete="current-password">
+    <label class="remember"><input type="checkbox" id="remember"> Remember on this device</label>
+    <button class="primary" style="width:100%;margin-top:8px" onclick="saveAndConnect()">Connect</button>
+    <div class="error" id="loginErr"></div>
+  </div>
+</div>
+
+<div class="shell">
+  <div class="top">
+    <div class="brand">◯ AETHER / V2.2</div>
+    <div class="clock" id="clock">--:--</div>
+  </div>
+
+  <div class="status">
+    <div class="dot" id="dot"></div>
+    <div class="statusText" id="statusText">Connecting…</div>
+    <div class="statusMeta" id="age">--</div>
+    <button class="ghost" style="flex:0;padding:6px 9px" onclick="resync()">↻</button>
+  </div>
+
+  <div class="card">
+    <div class="powerRow">
+      <button class="power" id="power" onclick="cmdSet('power',!viewValue('power',S.power))">⏻</button>
+      <div>
+        <div class="eyebrow">System</div>
+        <div class="bigState" id="powerText">STANDBY</div>
+        <div class="sub" id="powerSub">waiting for state</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Temperature</div>
+    <div class="tempBox">
+      <div class="temp"><span id="temp">22</span><small>°C</small></div>
+      <div class="step">
+        <button class="round" onclick="bumpTemp(1)">▲</button>
+        <button class="round" onclick="bumpTemp(-1)">▼</button>
+      </div>
+    </div>
+    <div class="chips" id="tempChips">
+      <button class="chip" onclick="setTemp(17)">17°</button>
+      <button class="chip" onclick="setTemp(18)">18°</button>
+      <button class="chip" onclick="setTemp(20)">20°</button>
+      <button class="chip" onclick="setTemp(22)">22°</button>
+      <button class="chip" onclick="setTemp(24)">24°</button>
+      <button class="chip" onclick="setTemp(26)">26°</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Airflow</div>
+    <div class="grid4">
+      <button class="mode fan" data-f="1" onclick="cmdSet('fan',1)">High</button>
+      <button class="mode fan" data-f="2" onclick="cmdSet('fan',2)">Medium</button>
+      <button class="mode fan" data-f="4" onclick="cmdSet('fan',4)">Low</button>
+      <button class="mode fan" data-f="7" onclick="cmdSet('fan',7)">Auto</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Modes</div>
+    <div class="grid3">
+      <button class="mode hot" id="turbo" onclick="cmdSet('turbo',!viewValue('turbo',S.turbo))">⚡ Turbo</button>
+      <button class="mode" id="saver" onclick="cmdSet('saver',!viewValue('saver',S.saver))">♧ Saver</button>
+      <button class="mode" id="swing" onclick="cmdSet('swing',!viewValue('swing',S.swing))">↕ Swing</button>
+    </div>
+
+    <div style="margin-top:13px">
+      <div class="toggleRow">
+        <div class="toggleText"><b>Display LED</b><span>Physical AC front-panel display</span></div>
+        <div class="switch" id="lampSwitch" onclick="cmdSet('lamp',!viewValue('lamp',S.lamp))"></div>
+      </div>
+      <div class="toggleRow">
+        <div class="toggleText"><b>Easy on power-up</b><span>22° → 23° after 1h → 24° after 2h, then stops</span></div>
+        <div class="switch" id="easySwitch" onclick="cmdSet('easy',!viewValue('easy',S.easyMode))"></div>
+      </div>
+      <div class="toggleRow">
+        <div class="toggleText"><b>Smart Sleep</b><span>17° → 18° → 19° → 20°, monotonic; OFF always cancels it</span></div>
+        <div class="switch" id="sleepSwitch" onclick="cmdSet('sleep',!viewValue('sleep',S.sleep))"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="scheduleHead">
+      <div>
+        <div class="label" style="margin:0">Schedule</div>
+        <div class="sub" id="scheduleSummary">Disabled</div>
+      </div>
+      <div class="switch" id="scheduleSwitch" onclick="toggleScheduleEnabled()"></div>
+    </div>
+
+    <div class="schedulePanel">
+      <div class="row">
+        <label>Power ON</label>
+        <input class="in" id="onTime" type="time" value="07:00">
+        <label class="remember"><input type="checkbox" id="onEnabled" checked> enabled</label>
+      </div>
+      <div class="row">
+        <label>Power OFF</label>
+        <input class="in" id="offTime" type="time" value="23:00">
+        <label class="remember"><input type="checkbox" id="offEnabled" checked> enabled</label>
+      </div>
+      <div class="row">
+        <label>ON temp</label>
+        <input class="in" id="onTemp" type="number" min="16" max="30" value="22">
+        <select class="in" id="onFan">
+          <option value="7">Auto fan</option>
+          <option value="1">High fan</option>
+          <option value="2">Medium fan</option>
+          <option value="4">Low fan</option>
+        </select>
+      </div>
+
+      <div class="label" style="margin-top:13px">Days</div>
+      <div class="days" id="days">
+        <button class="day on" data-bit="1">S</button>
+        <button class="day on" data-bit="2">M</button>
+        <button class="day on" data-bit="4">T</button>
+        <button class="day on" data-bit="8">W</button>
+        <button class="day on" data-bit="16">T</button>
+        <button class="day on" data-bit="32">F</button>
+        <button class="day on" data-bit="64">S</button>
+      </div>
+      <label class="remember"><input type="checkbox" id="startEasy"> Start Easy program on scheduled ON</label>
+
+      <div class="actions">
+        <button class="primary" onclick="saveSchedule()">Save schedule</button>
+        <button class="ghost" onclick="loadScheduleIntoForm()">Reset form</button>
+      </div>
+    </div>
+
+    <div class="metaGrid">
+      <div class="meta"><b id="reason">boot</b><span>last state reason</span></div>
+      <div class="meta"><b id="rssi">-- dBm</b><span>Wi-Fi signal</span></div>
+      <div class="meta"><b id="uptime">--</b><span>uptime</span></div>
+      <div class="meta"><b id="lastIr">never</b><span>last IR transmit</span></div>
+    </div>
+  </div>
+
+  <div class="note">
+    The browser does not decide the final state. Every control sends an explicit desired value and waits for the ESP32's retained state message to confirm it.
+  </div>
+</div>
+
+<script>
+// AETHER_V22_FRESHNESS
+const MQTT_HOST = "2a54352735b64c89a36b007e04cafe3c.s1.eu.hivemq.cloud";
+const MQTT_PORT = 8884;
+const TOPIC_CMD = "aether/bedroom/cmd";
+const TOPIC_STATE = "aether/bedroom/state";
+const TOPIC_STATUS = "aether/bedroom/status";
+
+let client = null;
+let lastStateAt = 0;        // browser receipt time
+let lastSeq = -1;
+let lastBootId = null;
+let deviceStatus = "unknown";
+let lastResyncAt = 0;
+const pendingDesired = Object.create(null);
+const pendingTimers = Object.create(null);
+let tempSendTimer = null;
+
+let S = {
+  power:false,temp:22,fan:2,swing:true,turbo:false,saver:false,lamp:true,
+  easyMode:true,easyRunning:false,easyStage:0,sleep:false,sleepStage:0,
+  schedule:{enabled:false,onEnabled:true,offEnabled:true,daysMask:127,onHour:7,onMin:0,offHour:23,offMin:0,onTemp:22,onFan:7,startEasy:false},
+  time:"--:--",generatedAt:0,bootId:0,reason:"boot",uptime:0,lastIr:"never",net:{rssi:-127}
+};
+
+function credentials(){
+  return {
+    user: localStorage.getItem("aether_web_user") || sessionStorage.getItem("aether_web_user") || "",
+    pass: localStorage.getItem("aether_web_pass") || sessionStorage.getItem("aether_web_pass") || ""
+  };
+}
+
+function saveAndConnect(){
+  const user = document.getElementById("user").value.trim();
+  const pass = document.getElementById("pass").value;
+  const remember = document.getElementById("remember").checked;
+  if(!user || !pass){ loginError("Enter username and password"); return; }
+
+  const store = remember ? localStorage : sessionStorage;
+  const other = remember ? sessionStorage : localStorage;
+  other.removeItem("aether_web_user"); other.removeItem("aether_web_pass");
+  store.setItem("aether_web_user", user); store.setItem("aether_web_pass", pass);
+  connect();
+}
+
+function loginError(t){ document.getElementById("loginErr").textContent=t||""; }
+
+function randomId(){
+  const b = new Uint32Array(2);
+  crypto.getRandomValues(b);
+  return [...b].map(x=>x.toString(16)).join("");
+}
+
+function connect(){
+  const c = credentials();
+  if(!c.user || !c.pass){
+    document.getElementById("login").classList.remove("hidden");
+    return;
+  }
+
+  loginError("");
+  setConnection("Connecting…","idle");
+
+  client = mqtt.connect(`wss://${MQTT_HOST}:${MQTT_PORT}/mqtt`,{
+    clientId:"aether-web-"+randomId(),
+    username:c.user,
+    password:c.pass,
+    clean:true,
+    reconnectPeriod:2500,
+    connectTimeout:8000,
+    keepalive:30,
+    resubscribe:true
+  });
+
+  client.on("connect",()=>{
+    document.getElementById("login").classList.add("hidden");
+    deviceStatus="unknown";
+    setConnection("Connected; syncing device…","ok");
+    client.subscribe([TOPIC_STATE,TOPIC_STATUS],{qos:1},err=>{
+      if(err){
+        console.error("Subscribe failed",err);
+        setConnection("MQTT subscribe failed","bad");
+        return;
+      }
+      requestResync("broker-connect");
+    });
+  });
+
+  client.on("message",(topic,msg)=>{
+    if(topic===TOPIC_STATE){
+      try{
+        const next=JSON.parse(msg.toString());
+        const incomingBoot=(next.bootId ?? 0);
+
+        if(lastBootId!==null && incomingBoot===lastBootId &&
+           typeof next.seq==="number" && next.seq < lastSeq){
+          return; // genuinely older packet from this same boot
+        }
+
+        if(lastBootId!==incomingBoot){
+          lastBootId=incomingBoot;
+          lastSeq=-1;
+        }
+
+        S=next;
+        lastSeq=typeof S.seq==="number"?S.seq:lastSeq;
+        lastStateAt=Date.now();
+        deviceStatus="online";
+        reconcilePending();
+        render();
+      }catch(e){ console.error("Bad state",e); }
+    }else if(topic===TOPIC_STATUS){
+      deviceStatus=msg.toString()==="online" ? "online" :
+                   msg.toString()==="offline" ? "offline" : "unknown";
+      refreshHealthUi();
+    }
+  });
+
+  client.on("reconnect",()=>setConnection("Reconnecting…","bad"));
+  client.on("offline",()=>setConnection("Network unavailable","bad"));
+  client.on("close",()=>setConnection("MQTT disconnected","bad"));
+  client.on("error",err=>{
+    console.error(err);
+    setConnection("Connection error","bad");
+    loginError("MQTT connection failed. Check host, credentials, and ACLs.");
+  });
+}
+
+function commandId(){ return Date.now().toString(36)+"-"+randomId().slice(0,8); }
+
+function renderLocalClock(){
+  const d=new Date();
+  document.getElementById("clock").textContent=
+    d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",hour12:false});
+}
+
+function stateAgeSec(){
+  if(Number(S.generatedAt)>0){
+    return Math.max(0,Math.floor(Date.now()/1000-Number(S.generatedAt)));
+  }
+  if(lastStateAt>0){
+    return Math.max(0,Math.floor((Date.now()-lastStateAt)/1000));
+  }
+  return Infinity;
+}
+
+function ageLabel(sec){
+  if(!Number.isFinite(sec)) return "--";
+  if(sec<60) return sec+"s";
+  if(sec<3600) return Math.floor(sec/60)+"m";
+  return Math.floor(sec/3600)+"h";
+}
+
+function requestResync(reason="manual"){
+  if(!client || !client.connected) return false;
+  lastResyncAt=Date.now();
+  console.debug("AETHER resync:",reason);
+  return publishRaw("resync");
+}
+
+function refreshHealthUi(){
+  const age=stateAgeSec();
+  document.getElementById("age").textContent=ageLabel(age);
+
+  if(!navigator.onLine){
+    setConnection("Browser is offline","bad");
+  }else if(!client || !client.connected){
+    setConnection("MQTT disconnected","bad");
+  }else if(deviceStatus==="offline"){
+    setConnection("ESP32 is offline","bad");
+  }else if(!lastStateAt){
+    setConnection("Connected; waiting for device state","idle");
+  }else if(age>150){
+    setConnection("Device state is stale","bad");
+  }else if(age>90){
+    setConnection("Device state delayed; resyncing…","idle");
+  }else{
+    setConnection("Ready","ok");
+  }
+}
+
+function recoveryTick(){
+  renderLocalClock();
+  refreshHealthUi();
+
+  if(!navigator.onLine || !client || !client.connected) return;
+  if(deviceStatus==="offline") return;
+
+  const age=stateAgeSec();
+  const now=Date.now();
+
+  if(age>90 && now-lastResyncAt>30000){
+    requestResync("stale-watchdog");
+  }
+
+}
+
+function publishRaw(action, extra={}){
+  if(!client || !client.connected){
+    setConnection("Not connected","bad");
+    return false;
+  }
+
+  const payload={id:commandId(),action,...extra};
+
+  client.publish(
+    TOPIC_CMD,
+    JSON.stringify(payload),
+    {qos:1,retain:false}
+  );
+
+  return true;
+}
+
+function actualValue(action){
+  return ({
+    power:S.power,
+    temp:S.temp,
+    fan:S.fan,
+    turbo:S.turbo,
+    saver:S.saver,
+    swing:S.swing,
+    lamp:S.lamp,
+    easy:S.easyMode,
+    sleep:S.sleep,
+    schedule:!!S.schedule?.enabled
+  })[action];
+}
+
+function viewValue(action,fallback){
+  return Object.prototype.hasOwnProperty.call(pendingDesired,action)
+    ? pendingDesired[action]
+    : fallback;
+}
+
+function clearPendingAction(action){
+  if(pendingTimers[action])
+    clearTimeout(pendingTimers[action]);
+
+  delete pendingTimers[action];
+  delete pendingDesired[action];
+}
+
+function markPending(action,value){
+  pendingDesired[action]=value;
+
+  if(pendingTimers[action])
+    clearTimeout(pendingTimers[action]);
+
+  pendingTimers[action]=setTimeout(()=>{
+    clearPendingAction(action);
+    render();
+    setConnection(
+      "Command not confirmed; showing device state",
+      "bad"
+    );
+  },4500);
+
+  // Immediate visual response.
+  render();
+}
+
+function reconcilePending(){
+  for(const action of Object.keys(pendingDesired)){
+    if(actualValue(action)===pendingDesired[action]){
+      clearPendingAction(action);
+    }
+  }
+}
+
+function cmdSet(action,value){
+  markPending(action,value);
+
+  if(!publishRaw(action,{value})){
+    clearPendingAction(action);
+    render();
+  }
+}
+
+function resync(){ requestResync("manual"); }
+
+function bumpTemp(delta){
+  setTemp(
+    Number(viewValue("temp",S.temp))+delta
+  );
+}
+
+function setTemp(v){
+  v=Math.max(16,Math.min(30,Number(v)));
+
+  markPending("temp",v);
+
+  // The display responds instantly, while rapid +/- taps are collapsed
+  // into one final MQTT/IR temperature command.
+  clearTimeout(tempSendTimer);
+
+  tempSendTimer=setTimeout(()=>{
+    const desired=
+      Number(viewValue("temp",S.temp));
+
+    if(!publishRaw("temp",{value:desired})){
+      clearPendingAction("temp");
+      render();
+    }
+  },90);
+}
+
+function toggleScheduleEnabled(){
+  const enabled=
+    !viewValue(
+      "schedule",
+      !!S.schedule?.enabled
+    );
+
+  markPending("schedule",enabled);
+
+  if(!publishRaw("schedule",{enabled})){
+    clearPendingAction("schedule");
+    render();
+  }
+}
+
+function selectedDaysMask(){
+  let mask=0;
+  document.querySelectorAll(".day.on").forEach(b=>mask|=Number(b.dataset.bit));
+  return mask || 127;
+}
+
+function splitTime(id){
+  const v=document.getElementById(id).value||"00:00";
+  const [h,m]=v.split(":").map(Number);
+  return [h,m];
+}
+
+function saveSchedule(){
+  const [onHour,onMin]=splitTime("onTime");
+  const [offHour,offMin]=splitTime("offTime");
+
+  publishRaw("schedule",{
+    enabled:true,
+    onEnabled:document.getElementById("onEnabled").checked,
+    offEnabled:document.getElementById("offEnabled").checked,
+    daysMask:selectedDaysMask(),
+    onHour,onMin,offHour,offMin,
+    onTemp:Number(document.getElementById("onTemp").value),
+    onFan:Number(document.getElementById("onFan").value),
+    startEasy:document.getElementById("startEasy").checked
+  });
+}
+
+function loadScheduleIntoForm(){
+  const sc=S.schedule||{};
+  document.getElementById("onTime").value=fmtTime(sc.onHour,sc.onMin);
+  document.getElementById("offTime").value=fmtTime(sc.offHour,sc.offMin);
+  document.getElementById("onEnabled").checked=!!sc.onEnabled;
+  document.getElementById("offEnabled").checked=!!sc.offEnabled;
+  document.getElementById("onTemp").value=sc.onTemp??22;
+  document.getElementById("onFan").value=String(sc.onFan??7);
+  document.getElementById("startEasy").checked=!!sc.startEasy;
+
+  const mask=sc.daysMask??127;
+  document.querySelectorAll(".day").forEach(b=>b.classList.toggle("on",(mask&Number(b.dataset.bit))!==0));
+}
+
+function fmtTime(h,m){return String(h??0).padStart(2,"0")+":"+String(m??0).padStart(2,"0")}
+function fanLabel(f){return ({1:"High",2:"Medium",4:"Low",7:"Auto"})[f]||"Auto"}
+function setSwitch(id,on){document.getElementById(id).classList.toggle("on",!!on)}
+
+function render(){
+  const V={
+    power:viewValue("power",S.power),
+    temp:viewValue("temp",S.temp),
+    fan:viewValue("fan",S.fan),
+    turbo:viewValue("turbo",S.turbo),
+    saver:viewValue("saver",S.saver),
+    swing:viewValue("swing",S.swing),
+    lamp:viewValue("lamp",S.lamp),
+    easy:viewValue("easy",S.easyMode),
+    sleep:viewValue("sleep",S.sleep),
+    schedule:viewValue(
+      "schedule",
+      !!S.schedule?.enabled
+    )
+  };
+
+  renderLocalClock();
+  document.getElementById("temp").textContent=V.temp;
+
+  document.getElementById("power").classList.toggle("on",!!V.power);
+  document.getElementById("powerText").textContent=V.power?"ACTIVE":"STANDBY";
+
+  let sub=V.power
+    ? `${V.temp}°C · ${fanLabel(V.fan)} fan`
+    : "tap power to activate";
+  if(S.easyRunning) sub+=` · Easy stage ${S.easyStage}`;
+  if(S.sleep) sub+=` · Sleep stage ${S.sleepStage}`;
+  document.getElementById("powerSub").textContent=sub;
+
+  document.querySelectorAll("#tempChips .chip").forEach(b=>{
+    document.querySelectorAll("#tempChips .chip");
+    const n=parseInt(b.textContent);
+    b.classList.toggle("on",n===V.temp);
+  });
+
+  document.querySelectorAll(".fan").forEach(b=>b.classList.toggle("on",Number(b.dataset.f)===V.fan));
+  document.getElementById("turbo").classList.toggle("on",!!V.turbo);
+  document.getElementById("saver").classList.toggle("on",!!V.saver);
+  document.getElementById("swing").classList.toggle("on",!!V.swing);
+
+  setSwitch("lampSwitch",V.lamp);
+  setSwitch("easySwitch",V.easy);
+  setSwitch("sleepSwitch",V.sleep);
+  setSwitch("scheduleSwitch",V.schedule);
+
+  const sc=S.schedule||{};
+  const parts=[];
+  if(sc.enabled){
+    if(sc.onEnabled) parts.push("ON "+fmtTime(sc.onHour,sc.onMin));
+    if(sc.offEnabled) parts.push("OFF "+fmtTime(sc.offHour,sc.offMin));
+  }
+  document.getElementById("scheduleSummary").textContent=sc.enabled?(parts.join(" · ")||"Enabled"):"Disabled";
+
+  document.getElementById("reason").textContent=S.reason||"—";
+  document.getElementById("rssi").textContent=(S.net?.rssi??-127)+" dBm";
+  document.getElementById("uptime").textContent=formatUptime(S.uptime||0);
+  document.getElementById("lastIr").textContent=S.lastIr||"never";
+
+  // Only the control awaiting confirmation gets a subtle pulse.
+  document
+    .querySelectorAll(".is-pending")
+    .forEach(el=>el.classList.remove("is-pending"));
+
+  const pendingTargets={
+    power:["power"],
+    temp:["temp"],
+    turbo:["turbo"],
+    saver:["saver"],
+    swing:["swing"],
+    lamp:["lampSwitch"],
+    easy:["easySwitch"],
+    sleep:["sleepSwitch"],
+    schedule:["scheduleSwitch"]
+  };
+
+  for(const action of Object.keys(pendingDesired)){
+    if(action==="fan"){
+      document.querySelector(
+        `.fan[data-f="${Number(pendingDesired.fan)}"]`
+      )?.classList.add("is-pending");
+    }else{
+      (pendingTargets[action]||[]).forEach(
+        id=>document
+          .getElementById(id)
+          ?.classList.add("is-pending")
+      );
+    }
+  }
+
+  refreshHealthUi();
+}
+
+function formatUptime(sec){
+  sec=Number(sec)||0;
+  if(sec<3600)return Math.floor(sec/60)+"m";
+  if(sec<86400)return Math.floor(sec/3600)+"h "+Math.floor((sec%3600)/60)+"m";
+  return Math.floor(sec/86400)+"d "+Math.floor((sec%86400)/3600)+"h";
+}
+
+function setConnection(text,kind){
+  document.getElementById("statusText").textContent=text;
+  const d=document.getElementById("dot");
+  d.className="dot"+(kind==="ok"?" ok":kind==="bad"?" bad":"");
+}
+
+document.querySelectorAll(".day").forEach(b=>b.addEventListener("click",()=>b.classList.toggle("on")));
+
+setInterval(recoveryTick,1000);
+renderLocalClock();
+
+// Phones suspend background WebSockets. Resync immediately when the user
+// returns instead of waiting for the stale watchdog.
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden) return;
+  if(client?.connected) requestResync("tab-resume");
+  else if(client){ try{client.reconnect()}catch(e){} }
+  else connect();
+});
+
+window.addEventListener("online",()=>{
+  if(client?.connected) requestResync("network-restored");
+  else if(client){ try{client.reconnect()}catch(e){} }
+  else connect();
+});
+window.addEventListener("offline",()=>refreshHealthUi());
+
+const c=credentials();
+if(c.user&&c.pass) connect();
+else document.getElementById("login").classList.remove("hidden");
+
+loadScheduleIntoForm();
+</script>
+</body>
+</html>

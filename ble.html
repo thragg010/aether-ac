@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>AETHER · BLE v2</title>
+<style>
+:root{--bg:#09110c;--p:#111d16;--b:#23352a;--t:#d8e8dc;--m:#78917f;--a:#68d391;--w:#ffd166;--d:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(700px 400px at 20% 0,rgba(104,211,145,.12),transparent 55%),var(--bg);color:var(--t);font-family:system-ui,sans-serif;padding:22px}
+.wrap{max-width:390px;margin:auto}.brand{font:700 .74rem monospace;letter-spacing:.24em;color:var(--a);margin:6px 0 18px}
+.card{background:var(--p);border:1px solid var(--b);border-radius:18px;padding:17px;margin:12px 0}
+.connect,.btn,.power,.step{border:1px solid var(--b);background:#15241a;color:var(--t);border-radius:12px;cursor:pointer}
+.connect{width:100%;padding:14px}.connect.on{border-color:var(--a);color:var(--a)}
+.tempRow{display:flex;align-items:center;justify-content:space-between}.temp{font:700 4rem monospace;color:var(--w)}
+.step{width:44px;height:44px}.power{width:100%;padding:15px;margin-top:10px}.power.on{border-color:var(--a);color:var(--a)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.btn{padding:12px}.btn.on{border-color:var(--a);color:var(--a)}
+.lbl{font-size:.64rem;text-transform:uppercase;letter-spacing:.2em;color:var(--m);margin-bottom:10px}
+.status{font-size:.72rem;color:var(--m);text-align:center;margin-top:14px;line-height:1.5}.danger{color:var(--d)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">◯ AETHER / BLE V2</div>
+  <button id="connect" class="connect" onclick="connectBle()">Connect to AETHER-AC</button>
+
+  <div class="card">
+    <div class="lbl">Temperature</div>
+    <div class="tempRow">
+      <button class="step" onclick="setTemp(S.t-1)">▼</button>
+      <div class="temp"><span id="temp">22</span>°</div>
+      <button class="step" onclick="setTemp(S.t+1)">▲</button>
+    </div>
+    <button id="power" class="power" onclick="send(`POWER:${S.p?0:1}`)">POWER · OFF</button>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Airflow</div>
+    <div class="grid">
+      <button class="btn fan" data-v="1" onclick="send('FAN:1')">High</button>
+      <button class="btn fan" data-v="2" onclick="send('FAN:2')">Medium</button>
+      <button class="btn fan" data-v="4" onclick="send('FAN:4')">Low</button>
+      <button class="btn fan" data-v="7" onclick="send('FAN:7')">Auto</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Modes</div>
+    <div class="grid">
+      <button class="btn" id="turbo" onclick="send(`TURBO:${S.x?0:1}`)">Turbo</button>
+      <button class="btn" id="saver" onclick="send(`SAVER:${S.e?0:1}`)">Saver</button>
+      <button class="btn" id="swing" onclick="send(`SWING:${S.w?0:1}`)">Swing</button>
+      <button class="btn" id="sleep" onclick="send(`SLEEP:${S.s?0:1}`)">Sleep</button>
+      <button class="btn" id="lamp" onclick="send(`LAMP:${S.l?0:1}`)">Lamp</button>
+      <button class="btn" id="easy" onclick="send(`EASY:${S.y?0:1}`)">Easy auto</button>
+    </div>
+  </div>
+
+  <div id="status" class="status">Not connected</div>
+  <div class="status">Android Chrome supports Web Bluetooth. iPhone Safari still does not; use a Web Bluetooth-capable browser such as Bluefy.</div>
+</div>
+
+<script>
+const SERVICE='0000aa10-0000-1000-8000-00805f9b34fb';
+const CMD='0000aa11-0000-1000-8000-00805f9b34fb';
+const STATE='0000aa12-0000-1000-8000-00805f9b34fb';
+
+let device,cmdChar,stateChar;
+let S={p:false,t:22,f:2,w:true,x:false,e:false,l:true,y:true,yr:false,s:false,q:0};
+
+async function connectBle(){
+  try{
+    st('Scanning…');
+    device=await navigator.bluetooth.requestDevice({
+      filters:[{name:'AETHER-AC'}],
+      optionalServices:[SERVICE]
+    });
+    st('Connecting…');
+    const server=await device.gatt.connect();
+    const service=await server.getPrimaryService(SERVICE);
+    cmdChar=await service.getCharacteristic(CMD);
+    stateChar=await service.getCharacteristic(STATE);
+    await stateChar.startNotifications();
+    stateChar.addEventListener('characteristicvaluechanged',e=>decode(e.target.value));
+    decode(await stateChar.readValue());
+    device.addEventListener('gattserverdisconnected',disconnected);
+    document.getElementById('connect').classList.add('on');
+    document.getElementById('connect').textContent='Connected';
+    st('Connected');
+    await send('RESYNC');
+  }catch(e){console.error(e);st('Connection failed: '+e.message,true)}
+}
+
+function disconnected(){
+  cmdChar=null;stateChar=null;
+  document.getElementById('connect').classList.remove('on');
+  document.getElementById('connect').textContent='Connect to AETHER-AC';
+  st('Disconnected',true);
+}
+
+function decode(view){
+  try{
+    S=JSON.parse(new TextDecoder().decode(view));
+    render();
+  }catch(e){console.error('Bad BLE state',e)}
+}
+
+async function send(text){
+  if(!cmdChar){st('Not connected',true);return}
+  try{
+    await cmdChar.writeValue(new TextEncoder().encode(text));
+    st('Sent '+text+' · waiting for ESP32 confirmation');
+  }catch(e){st('Send failed: '+e.message,true)}
+}
+
+function setTemp(t){
+  t=Math.max(16,Math.min(30,t));
+  send('TEMP:'+t);
+}
+
+function render(){
+  document.getElementById('temp').textContent=S.t;
+  document.getElementById('power').classList.toggle('on',S.p);
+  document.getElementById('power').textContent=S.p?'POWER · ON':'POWER · OFF';
+
+  document.querySelectorAll('.fan').forEach(b=>b.classList.toggle('on',Number(b.dataset.v)===S.f));
+  document.getElementById('turbo').classList.toggle('on',S.x);
+  document.getElementById('saver').classList.toggle('on',S.e);
+  document.getElementById('swing').classList.toggle('on',S.w);
+  document.getElementById('sleep').classList.toggle('on',S.s);
+  document.getElementById('lamp').classList.toggle('on',S.l);
+  document.getElementById('easy').classList.toggle('on',S.y);
+
+  st('Synced · state #'+S.q+(S.yr?' · Easy running':'')+(S.s?' · Sleep active':''));
+}
+
+function st(t,bad=false){
+  const el=document.getElementById('status');
+  el.textContent=t;el.classList.toggle('danger',bad);
+}
+</script>
+</body>
+</html>
